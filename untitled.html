@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Admin - Dental Sonrisa</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        :root { --verde: #058A46; --rojo: #d32f2f; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: #eef2f3; padding: 15px; }
+        header { background: var(--verde); color: white; padding: 15px; text-align: center; border-radius: 8px; margin-bottom: 15px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .btn-refrescar { background: var(--verde); color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; width: 100%; margin-bottom: 15px; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; font-size: 13px; }
+        th { background: #f8f9fa; color: #666; }
+        .btn-eliminar { background: var(--rojo); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        @media (max-width: 600px) {
+            th:nth-child(4), td:nth-child(4) { display: none; } /* Oculta teléfono en móviles */
+        }
+    </style>
+</head>
+<body>
+
+<header><h1>Panel de Turnos 🦷</h1></header>
+
+<div class="container">
+    <button class="btn-refrescar" onclick="cargarTurnos()">🔄 Sincronizar con Planilla</button>
+    <div id="status" style="text-align:center; margin-bottom:10px; font-weight:bold; color:#058A46;"></div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Hora</th>
+                <th>Paciente</th>
+                <th>Tel</th>
+                <th>Acción</th>
+            </tr>
+        </thead>
+        <tbody id="cuerpoTabla"></tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = 'https://sheetdb.io/api/v1/hw4ku18py9dxk';
+
+    window.onload = cargarTurnos;
+
+    async function cargarTurnos() {
+        const cuerpo = document.getElementById('cuerpoTabla');
+        const status = document.getElementById('status');
+        status.textContent = "Cargando...";
+        cuerpo.innerHTML = "";
+
+        try {
+            const res = await fetch(API_URL);
+            const data = await res.json();
+            
+            // Ordenamos para ver primero los más recientes
+            data.reverse().forEach(turno => {
+                const fila = document.createElement('tr');
+                fila.innerHTML = `
+                    <td>${turno.fecha}</td>
+                    <td>${turno.hora}</td>
+                    <td>${turno.nombre || 'Sin nombre'}</td>
+                    <td>${turno.tel}</td>
+                    <td>
+                        <button class="btn-eliminar" onclick="borrarRegistro('${turno.nombre}', '${turno.fecha}')">BORRAR</button>
+                    </td>
+                `;
+                cuerpo.appendChild(fila);
+            });
+            status.textContent = "Datos actualizados";
+        } catch (e) {
+            status.textContent = "Error al conectar";
+        }
+    }
+
+    async function borrarRegistro(nombre, fecha) {
+        if (!confirm("¿Seguro que deseas eliminar este turno y liberarlo?")) return;
+
+        const status = document.getElementById('status');
+        status.textContent = "Eliminando...";
+
+        try {
+            // Usamos el endpoint de borrado por columna 'nombre'
+            // Es la forma más efectiva en SheetDB
+            const res = await fetch(`${API_URL}/nombre/${encodeURIComponent(nombre)}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const resultado = await res.json();
+
+            if (resultado.deleted > 0) {
+                alert("Turno eliminado correctamente.");
+                cargarTurnos();
+            } else {
+                alert("No se pudo eliminar. El nombre podría tener espacios o caracteres especiales.");
+                cargarTurnos();
+            }
+        } catch (e) {
+            alert("Error de red al intentar eliminar.");
+        }
+    }
+</script>
+</body>
+</html>
